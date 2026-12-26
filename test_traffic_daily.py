@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from traffic_daily import REQUIRED, read_inputs, session, summarize, write_report
+from verify_report import verify
 
 SAMPLE = Path(__file__).parent / "examples" / "traffic.csv"
 
@@ -49,6 +50,13 @@ class TrafficTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 write_report(report, target)
             self.assertEqual(target.read_bytes(), before)
+            self.assertEqual(verify([SAMPLE], target), 2)
+            target.write_bytes(before.replace(b",200,", b",201,"))
+            with self.assertRaisesRegex(ValueError, "total_flow"):
+                verify([SAMPLE], target)
+            target.write_bytes(before.splitlines(keepends=True)[0])
+            with self.assertRaisesRegex(ValueError, "Missing report row"):
+                verify([SAMPLE], target)
 
     def test_isolation_missing_zero_and_halfway_rounding(self):
         data = self.frame(

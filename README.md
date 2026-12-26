@@ -6,13 +6,14 @@ Turn quarter-hour observations into one CSV row per **file and local date**. The
 
 ## Run a small example
 
-Use Python 3.12 and a JDK 17 installation with `java` on your path. From the repository root in a POSIX shell, run the following commands. The first run starts a local Spark session with two workers.
+Use Python 3.12 and a JDK 17 installation with `java` on your path. From the repository root in a POSIX shell, run the following commands. The script starts a local Spark session with two execution threads.
 
 ```sh
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 python traffic_daily.py examples/traffic.csv --out report.csv
+python verify_report.py examples/traffic.csv --report report.csv
 python -m unittest discover -v
 ```
 
@@ -40,9 +41,10 @@ After extracting `data.rar` into `data/` with a RAR-compatible tool, you can run
 
 ```sh
 python traffic_daily.py data/*.csv --out archive-report.csv
+python verify_report.py data/*.csv --report archive-report.csv
 ```
 
-A local run with PySpark 3.5.10 read 40,992 records in 14 files and produced 427 file-days. Some timestamps differ from the usual :14, :29, :44 and :59 marks. The script assigns each timestamp to its containing 15-minute interval and rejects duplicate slots within the same file and date.
+The [independent check](verify_report.py) reads the source files using the Python standard library and compares all nine numeric columns, including missing values. It assumes valid inputs and keeps one file and the daily summaries in memory. A local run with PySpark 3.5.10 read 40,992 records in 14 files and matched all 427 file-days. Some timestamps differ from the usual :14, :29, :44 and :59 marks. The script assigns each timestamp to its containing 15-minute interval and rejects duplicate slots within the same file and date.
 
 ## Reading the results
 
@@ -58,5 +60,7 @@ The original notebook used Python 3.9.0, Spark 3.2.1, Hadoop 3.2.3 and JDK 1.8.0
 这是一个可在本地运行的交通流量统计示例。准备 Python 3.12 和 JDK 17 后，按上方命令运行 12 行合成数据即可，无需先解压原始附件。结果中的 `source` 和 `day` 分别表示文件名与本地日期。相同日期的不同文件单独计算。
 
 先在同一文件、同一天内按时间向前填充车速，再排除流量缺失的观测。当天开头缺失的车速不会从前一天借值。示例第一天两个小时流量相同，取更早的 9 时，15 分钟高峰小时系数是 0.625。第二天高峰小时只有三个有效观测，因此该系数留空。重复的 15 分钟时段会报错，已有的输出文件不会被覆盖。
+
+可以用 `verify_report.py` 逐项核对结果。它只用 Python 标准库，按时间顺序重新计算。对原压缩包中的 14 份 CSV 验证时，427 组按文件和日期汇总的结果全部一致。
 
 历史笔记本和数据压缩包保持原样。新脚本使用独立的依赖版本，并明确规定并列、跨日和缺测时的处理方式。
